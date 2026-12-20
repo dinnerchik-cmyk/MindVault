@@ -41,14 +41,16 @@ class MindVaultTests(unittest.TestCase):
             self.assertEqual(user["login"], "Читатель")
 
         client = restarted.test_client()
-        response = client.get("/")
+        with client.session_transaction() as session:
+            session["user_id"] = 1
+        response = client.get("/schema")
         self.assertEqual(response.status_code, 200)
         page = response.get_data(as_text=True)
         self.assertIn("Заметки", page)
         self.assertIn("folder_id", page)
         self.assertNotIn("Читатель", page)
         self.assertNotIn("test_hash", page)
-        self.assertEqual(client.post("/").status_code, 405)
+        self.assertEqual(client.post("/schema").status_code, 405)
         with client.get("/static/css/style.css") as css:
             self.assertEqual(css.status_code, 200)
 

@@ -6,17 +6,37 @@
     <title>{% block title %}MindVault{% endblock %}</title>
     <link rel="icon" href="{{ url_for('static', filename='mark.svg') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
+    <script defer src="{{ url_for('static', filename='ui.js') }}"></script>
 </head>
 <body>
-    <header>
+    <header class="{% block header_class %}{% endblock %}">
         <div class="brand">
             <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
                 <path d="M2 9 15 3 28 9 15 15Z M2 15 15 21 28 15 M2 21 15 27 28 21"/>
             </svg>
             MindVault
         </div>
-        <span>Локальная версия</span>
+        <div class="actions">
+            {% if g.user %}
+                {% if request.endpoint == 'schema' %}
+                    <a href="{{ url_for('auth.account') }}">Аккаунт</a>
+                {% endif %}
+                <form method="post" action="{{ url_for('auth.logout') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="exit">Выйти</button>
+                </form>
+            {% endif %}
+            <button type="button" class="theme" hidden aria-label="Сменить тему" title="Сменить тему">
+                <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                    <path class="moon" d="M21 13A9 9 0 0 1 11 3a7 7 0 0 0 10 10Z"/>
+                    <g class="sun"><circle cx="12" cy="12" r="4"/>
+                        <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/>
+                    </g>
+                </svg>
+            </button>
+        </div>
     </header>
-    <main>{% block content %}{% endblock %}</main>
+    <main class="{% block layout %}{% endblock %}">{% block content %}{% endblock %}</main>
 </body>
 </html>

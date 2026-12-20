@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Мой аккаунт · MindVault{% endblock %}
+{% block layout %}account{% endblock %}
+{% block content %}
+    <section>
+        <div class="status">Мой аккаунт</div>
+        <h1>{{ g.user.login }}</h1>
+        <p>Вы вошли в локальное хранилище MindVault. Данные этого аккаунта находятся на этом компьютере.</p>
+        <a href="{{ url_for('schema') }}">Посмотреть структуру базы →</a>
+    </section>
+    <div class="landscape" aria-hidden="true"></div>
+{% endblock %}

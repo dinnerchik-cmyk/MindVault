@@ -1,4 +1,6 @@
-:root {
+:root, :root[data-theme="light"] {
+    color-scheme: light;
+    --error: #a52e28;
     --paper: #fcfbf8;
     --ink: #202624;
     --secondary: #505e5a;
@@ -7,22 +9,22 @@
     --surface: #f1f3ef;
 }
 
-@media (prefers-color-scheme: dark) {
-    :root {
+:root[data-theme="dark"] {
+        color-scheme: dark;
+        --error: #ffaba2;
         --paper: #1c2020;
         --ink: #f0f3f1;
         --secondary: #b6bfbd;
         --accent: #78d6c5;
         --line: #37403f;
         --surface: #151919;
-    }
 }
 
 body {
     margin: 0;
     background: var(--paper);
     color: var(--ink);
-    font: 16px/1.5 "Segoe UI", sans-serif;
+    font: 16px/1.5 "IBM Plex Sans", "Segoe UI", sans-serif;
 }
 
 header, .brand, summary, dl div {

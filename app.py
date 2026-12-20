@@ -1,7 +1,10 @@
+import secrets
 from pathlib import Path
 
-from flask import Flask, render_template
+from flask import Flask, render_template, request
+from flask_wtf.csrf import CSRFError, CSRFProtect
 
+from auth import auth, login_required
 from database import close_db, get_db, init_db
 
 
@@ -16,7 +19,8 @@ TABLE_NAMES = {
 }
 
 
-def index():
+@login_required
+def schema():
     db = get_db()
     tables = []
     for name, title in TABLE_NAMES.items():
@@ -27,7 +31,15 @@ def index():
         ).fetchall()
         tables.append({"name": name, "title": title, "columns": columns})
 
-    return render_template("index.html", tables=tables)
+    return render_template("schema.html", tables=tables)
+
+
+def load_secret(folder):
+    # Подпись cookie должна оставаться действительной после перезапуска.
+    path = folder / "secret.key"
+    if not path.exists():
+        path.write_bytes(secrets.token_bytes(32))
+    return path.read_bytes()
 
 
 def create_app(database_path=None):
@@ -38,11 +50,29 @@ def create_app(database_path=None):
 
     app.config["DATABASE"] = Path(database_path)
     app.teardown_appcontext(close_db)
-    app.add_url_rule("/", view_func=index)
 
     # При запуске ещё нет запроса, поэтому создаём контекст приложения сами.
     with app.app_context():
         init_db()
+
+    app.config["SECRET_KEY"] = load_secret(app.config["DATABASE"].parent)
+    app.config["SESSION_COOKIE_NAME"] = "mindvault_session"
+    app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+    app.config["SESSION_COOKIE_HTTPONLY"] = True
+    app.config["MAX_CONTENT_LENGTH"] = 64 * 1024  # Пока принимаем только формы.
+    CSRFProtect(app)
+    app.register_blueprint(auth)
+    app.add_url_rule("/schema", view_func=schema)
+
+    @app.errorhandler(CSRFError)
+    def expired_form(error):
+        return render_template("expired.html"), 400
+
+    @app.after_request
+    def prevent_page_cache(response):
+        if request.endpoint != "static":
+            response.headers["Cache-Control"] = "no-store"
+        return response
 
     return app
 

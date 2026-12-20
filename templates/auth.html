@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Регистрация' if register else 'Вход' }} · MindVault{% endblock %}
+{% block header_class %}cover{% endblock %}
+{% block layout %}access{% endblock %}
+
+{% block content %}
+    <aside class="landscape">
+        <h2>Мысли, которые<br>стоит сохранить</h2>
+        <p>Личное пространство для заметок,<br>идей и связей между ними</p>
+    </aside>
+    <section class="form-area">
+        <form method="post" class="credentials">
+            <h1>{{ 'Создать аккаунт' if register else 'Вход в MindVault' }}</h1>
+            <p>{{ 'Выберите логин и придумайте пароль' if register else 'Введите логин и пароль от вашего хранилища' }}</p>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+
+            <label for="login">Логин</label>
+            <input id="login" name="login" value="{{ login }}" autocomplete="username"
+                   placeholder="Ваш логин" maxlength="32" required {% if register %}minlength="3"{% endif %}>
+            {% if register %}<small>3–32 символа · буквы, цифры, дефис или подчёркивание</small>{% endif %}
+
+            <label for="password">Пароль</label>
+            <div class="password">
+                <input id="password" name="password" type="password" required
+                       autocomplete="{{ 'new-password' if register else 'current-password' }}"
+                       placeholder="{{ 'От 8 до 128 символов' if register else 'Ваш пароль' }}"
+                       {% if register %}minlength="8" maxlength="128"{% endif %}>
+                <button type="button" hidden aria-label="Показать пароль" aria-pressed="false">
+                    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M2 12Q12 -4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/>
+                        <path class="slash" d="M3 3L21 21"/>
+                    </svg>
+                </button>
+            </div>
+
+            {% if register %}
+                <label for="confirmation">Повторите пароль</label>
+                <input id="confirmation" name="confirmation" type="password" required
+                       autocomplete="new-password" placeholder="Ещё раз" minlength="8" maxlength="128">
+            {% endif %}
+            <button class="primary">{{ 'Создать аккаунт' if register else 'Войти' }}
+                <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 12H20M13 5L20 12L13 19"/>
+                </svg>
+            </button>
+            <div class="alternative">
+                {% if register %}
+                    Уже есть аккаунт? <a href="{{ url_for('auth.login') }}">Войти</a>
+                {% else %}
+                    Нет аккаунта? <a href="{{ url_for('auth.register') }}">Зарегистрироваться</a>
+                {% endif %}
+            </div>
+        </form>
+    </section>
+{% endblock %}
