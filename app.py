@@ -6,6 +6,7 @@ from flask_wtf.csrf import CSRFError, CSRFProtect
 
 from auth import auth, login_required
 from database import close_db, get_db, init_db
+from notes import notes
 
 
 # Короткие подписи для учебной страницы. Данные пользователей на неё не выводим.
@@ -59,9 +60,11 @@ def create_app(database_path=None):
     app.config["SESSION_COOKIE_NAME"] = "mindvault_session"
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
     app.config["SESSION_COOKIE_HTTPONLY"] = True
-    app.config["MAX_CONTENT_LENGTH"] = 64 * 1024  # Пока принимаем только формы.
+    app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 60  # Повторно используем иконки при переходах.
+    app.config["MAX_CONTENT_LENGTH"] = 1024 * 1024  # Текстовые формы без вложений.
     CSRFProtect(app)
     app.register_blueprint(auth)
+    app.register_blueprint(notes)
     app.add_url_rule("/schema", view_func=schema)
 
     @app.errorhandler(CSRFError)

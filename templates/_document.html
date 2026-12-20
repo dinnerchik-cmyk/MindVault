@@ -1,0 +1,93 @@
+{% if editing %}
+<form method="post" action="/notes/save" id="editor" class="scroll">
+    {{ token() }}
+    {% if note %}
+    <input type="hidden" name="note_id" value="{{ note.id }}">
+    <input type="hidden" name="revision" value="{{ note.revision }}">
+    {% endif %}
+    <div class="page">
+        <input aria-label="Заголовок" name="title" placeholder="Без названия" maxlength="160" autofocus
+               value="{{ note.title if note else '' }}">
+        <details>
+            <summary>Папка, теги и связи</summary>
+            <select name="folder" aria-label="Папка">
+                <option value="">Без папки</option>
+                {% for f in folders %}
+                <option value="{{ f.id }}" {% if f.id == (note.folder_id if note else filters.folder) %}selected{% endif %}>{{ f.name }}</option>
+                {% endfor %}
+            </select>
+            {% if tags %}
+            <fieldset><legend>Теги</legend>
+                {% for tag in tags %}
+                <label><input type="checkbox" name="tag" value="{{ tag.id }}"
+                    {% if tag.id in labels|map(attribute='id') or (new and tag.id == filters.tag) %}checked{% endif %}>{{ tag.name }}</label>
+                {% endfor %}
+            </fieldset>
+            {% endif %}
+            {% if choices %}
+            <fieldset><legend>Ссылки из этой заметки</legend>
+                {% for other in choices %}
+                <label><input type="checkbox" name="link" value="{{ other.id }}" {% if other.linked %}checked{% endif %}>
+                    {{ other.title or 'Без названия' }} · №{{ other.id }}</label>
+                {% endfor %}
+            </fieldset>
+            {% endif %}
+        </details>
+        <textarea name="body" aria-label="Текст заметки" maxlength="50000"
+                  placeholder="Запишите мысль…">{{ note.body if note else '' }}</textarea>
+    </div>
+</form>
+<footer><span id="state" role="status">## Заголовок · Ctrl + S для сохранения</span></footer>
+{% elif note %}
+<div class="scroll">
+    <div class="page">
+        <h1>{{ note.title or 'Без названия' }}</h1>
+        {% set words = note.body.split()|length %}
+        <div class="meta">{{ icon('CalendarDays') }}
+            {{ note.local_date }} <span>·</span> {{ [1, (words + 199) // 200]|max }} мин чтения
+            {% for tag in labels %}<a href="/?tag={{ tag.id }}">#{{ tag.name }}</a>{% endfor %}
+        </div>
+        {% set paragraphs = note.body.split('\n\n', 1) %}
+        {% for part in paragraphs %}
+            {% for line in part.splitlines() %}
+                {% if line.startswith('## ') %}
+                <h2>{{ line[3:] }}</h2>
+                {% elif line[:1].isdigit() and line[1:3] == '. ' %}
+                {% set pieces = line[3:].split(' — ', 1) %}
+                <div class="step"><b>0{{ line[0] }}</b><div><strong>{{ pieces[0] }}</strong> {{ pieces[1] }}</div></div>
+                {% else %}
+                <div class="prose">{{ line or ' ' }}</div>
+                {% endif %}
+            {% endfor %}
+            {% if loop.first and links and not note.deleted_at %}
+            <h2>Как связаны мои заметки</h2>
+            <section class="map">
+                <div class="map-title">{{ icon('Workflow1') }}Граф связей
+                    <button class="tool" data-dialog="connections" aria-label="Все связи">{{ icon('Maximize2') }}</button>
+                </div>
+                <div class="network">
+                    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                        {% for path in ['Q30 48 18 25','Q70 48 82 25','Q32 52 21 78','Q68 52 79 78','Q50 32 50 12'][:links|length] %}
+                        <path d="M50 50 {{ path }}"/>
+                        {% endfor %}
+                    </svg>
+                    <strong class="node center">{{ (note.title or 'Без названия')|truncate(24,true) }}</strong>
+                    {% for link in links[:5] %}
+                    <a class="node n{{ loop.index }}" href="/?note={{ link.id }}" title="{{ link.title }}">{{ link.title or 'Без названия' }}</a>
+                    {% endfor %}
+                </div>
+            </section>
+            {% endif %}
+        {% endfor %}
+    </div>
+</div>
+<footer>
+    {% if not note.deleted_at %}<button data-dialog="connections">{{ icon('Link2') }}Связи · {{ links|length }}</button>{% endif %}
+    <span>Слов · {{ words }}</span>
+    <span>{{ icon('CheckCheck') }}{{ 'В корзине' if note.deleted_at else 'Сохранено' }}</span>
+</footer>
+{% elif not has_notes %}
+    <div class="scroll">{% include '_start.html' %}</div>
+{% else %}
+    <div class="start"><h2>Нет заметок</h2><a href="/">Показать все заметки</a></div>
+{% endif %}

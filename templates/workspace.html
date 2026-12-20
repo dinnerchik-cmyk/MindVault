@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}{{ note.title if note and note.title else 'Заметки' }} · MindVault{% endblock %}
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='workspace.css') }}">
+<script defer src="{{ url_for('static', filename='workspace.js') }}"></script>
+{% endblock %}
+{% block top %}{% endblock %}
+{% block layout %}workspace {% if selected or new %}document-open{% endif %}{% endblock %}
+
+{% macro icon(name) %}
+    <img class="light-icon" src="/static/icons/light/{{ name }}.svg" alt="">
+    <img class="dark-icon" src="/static/icons/dark/{{ name }}.svg" alt="">
+{% endmacro %}
+{% macro token() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+{% macro action(name, label, symbol) %}
+    <form method="post" action="{{ url_for('notes.change_note', note_id=note.id, action=name) }}">
+        {{ token() }}
+        <button title="{{ label }}" aria-label="{{ label }}" class="tool {{ name }}">{{ icon(symbol) }}</button>
+    </form>
+{% endmacro %}
+{% block content %}
+{% set home = url_for('notes.workspace', **filters) %}
+<nav class="library" aria-label="Библиотека">
+    <div class="bar">
+        <a href="/" class="brand">{{ icon('Layers') }}MindVault</a>
+        <button class="tool toggle-library" aria-label="Скрыть меню">{{ icon('PanelLeft') }}</button>
+    </div>
+    <div class="shelves">
+        <a class="create" href="{{ url_for('notes.workspace', new=1, folder=filters.folder, tag=filters.tag) }}">{{ icon('Plus') }}Новая заметка</a>
+        <button class="search" data-dialog="search">{{ icon('Search') }}Поиск <kbd>Ctrl K</kbd></button>
+        {% for key, label, symbol in [('all','Все заметки','Files'),('favorites','Избранное','Star'),('recent','Недавние','Clock3')] %}
+        <a class="nav-row {{ 'active' if section == key and not filters.folder and not filters.tag }}"
+           href="/?section={{ key }}">{{ icon(symbol) }}{{ label }}
+           {% if key == 'all' %}<small>{{ total }}</small>{% endif %}
+        </a>
+        {% endfor %}
+        <button class="nav-row" data-dialog="connections">{{ icon('Workflow') }}Граф знаний</button>
+
+        <h3>Папки <button class="tool" data-dialog="folder" aria-label="Создать папку">{{ icon('Plus1') }}</button></h3>
+        {% for folder in folders %}
+        <a class="nav-row {{ 'active' if folder.id == filters.folder }}" href="/?folder={{ folder.id }}">
+            {{ icon('Folder') }}<span>{{ folder.name }}</span>{{ icon('ChevronRight') }}
+        </a>
+        {% else %}<div class="hint">Папок пока нет</div>{% endfor %}
+        <h3>Теги <button class="tool" data-dialog="tag" aria-label="Создать тег">{{ icon('Plus1') }}</button></h3>
+        {% for tag in tags %}
+        <a class="nav-row {{ 'active' if tag.id == filters.tag }}" href="/?tag={{ tag.id }}">
+            <i class="dot {{ loop.cycle('gold','blue','purple','mint') }}"></i><span>{{ tag.name }}</span>
+        </a>
+        {% else %}<div class="hint">Тегов пока нет</div>{% endfor %}
+        <div class="utilities">
+            <a class="nav-row {{ 'active' if section == 'trash' }}" href="/?section=trash">{{ icon('Trash2') }}Корзина</a>
+            <a class="nav-row" href="/account">{{ icon('Settings') }}Аккаунт</a>
+        </div>
+    </div>
+    <div class="profile">
+        <a href="/account"><b>{{ g.user.login[0]|upper }}</b><span>{{ g.user.login }}</span></a>
+        <button class="theme tool" aria-label="Сменить тему" hidden>
+            <img class="light-icon" src="/static/icons/light/Moon.svg" alt="">
+            <img class="dark-icon" src="/static/icons/dark/Sun.svg" alt="">
+        </button>
+    </div>
+</nav>
+<button class="veil toggle-library" aria-label="Закрыть меню"></button>
+
+<section class="collection" aria-label="Список заметок">
+    <div class="bar">
+        <button class="tool reveal toggle-library" aria-label="Открыть меню">{{ icon('PanelLeft') }}</button>
+        <h2>{{ 'Поиск' if filters.q else heading }}</h2>
+        <a class="tool" href="{{ url_for('notes.workspace', **dict(filters, order='old' if filters.order=='new' else 'new')) }}"
+           title="{{ 'Сначала старые' if filters.order=='new' else 'Сначала новые' }}" aria-label="Изменить порядок">{{ icon('ArrowDownWideNarrow') }}</a>
+        <button class="tool" data-dialog="search" aria-label="Поиск и фильтры">{{ icon('ListFilter') }}</button>
+        <a href="{{ url_for('notes.workspace', new=1, folder=filters.folder, tag=filters.tag) }}" class="tool compact" aria-label="Создать заметку">{{ icon('Plus1') }}</a>
+    </div>
+    <div class="entries">
+        {% if filters.q %}<a class="clear" href="/">«{{ filters.q }}» · Сбросить ×</a>{% endif %}
+        {% for day, entries in groups.items() %}
+        <h3>{{ day }}</h3>
+        {% for item in entries %}
+        <a class="entry {{ 'active' if note and item.id == note.id }}" href="{{ url_for('notes.workspace', note=item.id, **filters) }}">
+            <div><strong>{{ item.title or 'Без названия' }}</strong><time>{{ item.changed[11:16] }}</time></div>
+            <p>{{ item.preview.split('\n')[0].removeprefix('## ') or 'Без текста' }}</p>
+        </a>
+        {% endfor %}
+        {% else %}
+            {% if not has_notes and section=='all' and not filters.q %}
+                <div class="hint">Здесь появятся ваши заметки</div>
+                <div class="mobile-start">{% include '_start.html' %}</div>
+            {% else %}
+                <div class="hint">Нет заметок в этой выборке<br><a href="/">Все заметки</a></div>
+            {% endif %}
+        {% endfor %}
+    </div>
+</section>
+<article class="document">
+    <div class="bar">
+        <a class="tool compact" href="{{ home }}" aria-label="К списку">←</a>
+        <button class="tool reveal toggle-library" aria-label="Меню библиотеки">{{ icon('PanelLeft') }}</button>
+        <div class="crumb">{{ icon('Folder1') }}<span>{{ note.folder if note and note.folder else 'Без папки' }}</span>
+            {{ icon('ChevronRight1') }}<span>{{ (note.title or 'Без названия') if note else 'Новая заметка' }}</span>
+        </div>
+        {% if editing %}
+            <a href="{{ url_for('notes.workspace', note=note.id) if note else home }}">Отмена</a>
+            <button type="submit" class="save" form="editor">Сохранить</button>
+        {% elif note %}
+            {% if note.deleted_at %}
+                <form method="post" action="/notes/{{ note.id }}/restore">{{ token() }}<button class="save">Восстановить</button></form>
+            {% else %}
+                {{ action('favorite', 'Убрать из избранного' if note.is_favorite else 'В избранное', 'Star1') }}
+                <a class="edit" href="/?note={{ note.id }}&edit=1">Изменить</a>
+            {% endif %}
+            <button class="tool focus" aria-label="Режим фокуса">{{ icon('Expand') }}</button>
+            <button class="tool" data-dialog="more" aria-label="Действия">{{ icon('Ellipsis') }}</button>
+        {% endif %}
+    </div>
+    {% include '_document.html' %}
+</article>
+{% include '_dialogs.html' %}
+{% endblock %}

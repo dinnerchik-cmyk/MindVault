@@ -1,0 +1,42 @@
+<dialog id="search" aria-label="Поиск по заметкам">
+    <form method="get" action="/">
+        <h2>Поиск по заметкам</h2>
+        <input type="search" name="q" value="{{ filters.q or '' }}" placeholder="Заголовок или текст" aria-label="Запрос" autofocus>
+        <select name="section" aria-label="Раздел">
+            {% for key, name in [('all','Все заметки'),('favorites','Избранное'),('recent','Недавние'),('trash','Корзина')] %}
+            <option value="{{ key }}" {% if section == key %}selected{% endif %}>{{ name }}</option>
+            {% endfor %}
+        </select>
+        <button class="save">Найти</button>
+    </form>
+</dialog>
+{% for kind, title in [('folder','Новая папка'),('tag','Новый тег')] %}
+<dialog id="{{ kind }}" aria-label="{{ title }}">
+    <form method="post" action="/organize/{{ kind }}">
+        {{ token() }}
+        <h2>{{ title }}</h2>
+        <input name="name" aria-label="Название" maxlength="48" placeholder="Название" required pattern=".*\S.*" autofocus>
+        <button class="save">Создать</button>
+    </form>
+</dialog>
+{% endfor %}
+<dialog id="connections" aria-label="Связи заметки">
+    <h2>Связи заметки</h2>
+    {% if note and not note.deleted_at %}
+        <strong>{{ note.title or 'Без названия' }}</strong>
+        {% for link in links %}
+            <a href="/?note={{ link.id }}">{{ icon('Link2') }}{{ link.title or 'Без названия' }}</a>
+        {% else %}
+            <p>Откройте редактор и выберите другие записи в разделе «Папка, теги и связи».</p>
+        {% endfor %}
+    {% else %}<p>Выберите сохранённую заметку вне корзины.</p>{% endif %}
+</dialog>
+{% if note %}
+<dialog id="more" aria-label="Действия с заметкой">
+    <h2>Действия</h2>
+    {% if not note.deleted_at %}
+    <a href="/?note={{ note.id }}&edit=1">Редактировать</a>
+    {{ action('trash','Переместить в корзину','Trash2') }}
+    {% else %}<form action="/notes/{{ note.id }}/restore" method="post">{{ token() }}<button>Восстановить</button></form>{% endif %}
+</dialog>
+{% endif %}

@@ -1,0 +1,116 @@
+import re
+import tempfile
+import unittest
+from pathlib import Path
+
+from app import create_app
+from database import get_db
+
+
+class WorkspaceTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.app = create_app(Path(folder.name) / "notes.db")
+        self.app.testing = True
+        self.client = self.app.test_client()
+        with self.app.app_context():
+            with get_db() as db:
+                db.executemany(
+                    "INSERT INTO users (login, login_key, password_hash) VALUES (?, ?, ?)",
+                    [("Анна", "анна", "test"), ("Олег", "олег", "test")],
+                )
+        self.as_user(1)
+
+    def as_user(self, user_id):
+        with self.client.session_transaction() as session:
+            session.clear()
+            session["user_id"] = user_id
+        form = self.page("/?new=1")
+        self.token = re.search('name="csrf_token" value="([^"]+)"', form).group(1)
+
+    def page(self, url):
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        return response.get_data(as_text=True)
+
+    def post(self, url, **data):
+        return self.client.post(url, data={"csrf_token": self.token, **data})
+
+    def test_create_edit_and_search(self):
+        self.assertIn("Первая заметка", self.page("/"))
+        self.assertEqual(self.post("/notes/save", body="  ").status_code, 400)
+        result = self.post("/notes/save", body="Пример <script>1</script>")
+        page = self.page(result.location)
+        self.assertIn("Без названия", page)
+        self.assertIn("&lt;script&gt;", page)
+        self.assertNotIn("<script>1", page)
+        self.post("/notes/save", note_id=1, revision=1, title="Физика", body="Задача 15%")
+        self.assertIn("Задача 15%", self.page("/?q=фИЗИКА"))
+        self.assertIn("Физика", self.page("/?q=%25"))
+        self.assertNotIn('class="entry ', self.page("/?q=Пример"))
+
+    def test_conflict_does_not_overwrite(self):
+        self.post("/notes/save", title="Первая")
+        self.post("/notes/save", note_id=1, revision=1, title="Вторая")
+        stale = self.post("/notes/save", note_id=1, revision=1, title="Поздняя")
+        self.assertEqual(stale.status_code, 409)
+        self.assertIn("Вторая", self.page("/"))
+        self.assertNotIn("Поздняя", self.page("/"))
+
+    def test_foreign_notes_and_rollback(self):
+        self.post("/notes/save", title="Личная")
+        self.post("/organize/folder", name="Проект")
+        self.post("/organize/tag", name="Важно")
+        self.as_user(2)
+        self.assertNotIn("Личная", self.page("/"))
+        self.assertEqual(self.client.get("/?note=1").status_code, 404)
+        for action in ["favorite", "trash", "restore"]:
+            self.assertEqual(self.post("/notes/1/" + action).status_code, 404)
+        self.assertEqual(self.post("/notes/save", note_id=1, revision=1, title="X").status_code, 404)
+        for label in ["folder", "tag", "link"]:
+            result = self.post("/notes/save", title="Чужая связь", **{label: 1})
+            self.assertEqual(result.status_code, 404)
+        self.assertNotIn("Чужая связь", self.page("/"))
+        self.as_user(1)
+        self.assertIn("Личная", self.page("/"))
+
+    def test_organize_and_restore(self):
+        self.post("/organize/folder", name="Школа")
+        self.post("/organize/tag", name="Урок")
+        self.post("/notes/save", title="Цель")
+        self.post("/notes/save", title="Конспект", folder=1, tag=1, link=1)
+        for url in ["/?folder=1", "/?tag=1", "/?note=1"]:
+            self.assertIn("Конспект", self.page(url))
+        self.assertIn('class="network"', self.page("/?note=1"))
+        self.post("/notes/2/favorite")
+        self.assertIn("Конспект", self.page("/?section=favorites"))
+        self.post("/notes/2/trash")
+        self.assertNotIn("Конспект", self.page("/"))
+        self.assertIn("Конспект", self.page("/?section=trash"))
+        self.assertEqual(self.post("/notes/save", note_id=2, revision=1, body="x").status_code, 409)
+        self.post("/notes/2/restore")
+        self.assertIn('class="network"', self.page("/?note=1"))
+
+    def test_edit_while_link_target_in_trash(self):
+        self.post("/notes/save", title="Цель")
+        self.post("/notes/save", title="Автор", link=1)
+        self.post("/notes/1/trash")
+        self.post("/notes/save", note_id=2, revision=1, title="Новый текст")
+        self.post("/notes/1/restore")
+        self.assertIn('class="network"', self.page("/?note=2"))
+        stale = self.post("/notes/save", note_id=1, revision=1, title="Старая вкладка")
+        self.assertEqual(stale.status_code, 409)
+
+    def test_examples_are_optional(self):
+        self.post("/examples")
+        self.post("/examples")
+        self.assertIn("Метод второго мозга", self.page("/"))
+        with self.app.app_context():
+            self.assertEqual(get_db().execute("SELECT count(*) FROM notes").fetchone()[0], 9)
+        self.as_user(2)
+        self.assertNotIn("Метод второго мозга", self.page("/"))
+
+    def test_forms_require_csrf(self):
+        for url in ["/notes/save", "/notes/1/trash", "/examples", "/organize/tag"]:
+            self.assertEqual(self.client.post(url).status_code, 400)

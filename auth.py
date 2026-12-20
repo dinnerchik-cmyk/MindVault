@@ -34,7 +34,7 @@ def login_required(view):
     return protected_view
 
 
-@auth.get("/")
+@auth.get("/account")
 @login_required
 def account():
     return render_template("account.html")
@@ -44,7 +44,7 @@ def start_session(user_id):
     # Не переносим данные предыдущей сессии в новую.
     session.clear()
     session["user_id"] = user_id
-    return redirect(url_for("auth.account"))
+    return redirect(url_for("notes.workspace"))
 
 
 def read_login():
@@ -69,7 +69,7 @@ def registration_error(login, password, confirmation):
 @auth.route("/register", methods=["GET", "POST"])
 def register():
     if g.user is not None:
-        return redirect(url_for("auth.account"))
+        return redirect(url_for("notes.workspace"))
 
     login = read_login()
     error = None
@@ -96,7 +96,7 @@ def register():
 @auth.route("/login", methods=["GET", "POST"])
 def login():
     if g.user is not None:
-        return redirect(url_for("auth.account"))
+        return redirect(url_for("notes.workspace"))
 
     login_name = read_login()
     error = None

@@ -8,8 +8,10 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
     <script defer src="{{ url_for('static', filename='ui.js') }}"></script>
+    {% block extra_head %}{% endblock %}
 </head>
 <body>
+    {% block top %}
     <header class="{% block header_class %}{% endblock %}">
         <div class="brand">
             <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
@@ -19,6 +21,7 @@
         </div>
         <div class="actions">
             {% if g.user %}
+                <a href="{{ url_for('notes.workspace') }}">Заметки</a>
                 {% if request.endpoint == 'schema' %}
                     <a href="{{ url_for('auth.account') }}">Аккаунт</a>
                 {% endif %}
@@ -37,6 +40,7 @@
             </button>
         </div>
     </header>
+    {% endblock %}
     <main class="{% block layout %}{% endblock %}">{% block content %}{% endblock %}</main>
 </body>
 </html>
