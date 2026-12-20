@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}MindVault{% endblock %}</title>
+    <link rel="icon" href="{{ url_for('static', filename='mark.svg') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <header>
+        <div class="brand">
+            <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
+                <path d="M2 9 15 3 28 9 15 15Z M2 15 15 21 28 15 M2 21 15 27 28 21"/>
+            </svg>
+            MindVault
+        </div>
+        <span>Локальная версия</span>
+    </header>
+    <main>{% block content %}{% endblock %}</main>
+</body>
+</html>

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Структура базы · MindVault{% endblock %}
+
+{% block content %}
+    <section>
+        <div class="status">SQLite · подключено</div>
+        <h1>Структура базы</h1>
+        <p>Откройте таблицу, чтобы увидеть названия полей и типы данных. Содержимое записей остаётся скрытым.</p>
+    </section>
+
+    <section aria-label="Таблицы SQLite">
+        {% for table in tables %}
+        <details {% if table.name == "notes" %}open{% endif %}>
+            <summary>
+                <span>{{ table.title }}</span>
+                <code>{{ table.name }}</code>
+            </summary>
+            <dl>
+                {% for column in table.columns %}
+                <div>
+                    <dt>{{ column.name }}</dt>
+                    <dd>{{ column.type }}{% if column.pk %} · ключ{% endif %}</dd>
+                </div>
+                {% endfor %}
+            </dl>
+        </details>
+        {% endfor %}
+    </section>
+{% endblock %}

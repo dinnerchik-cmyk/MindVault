@@ -1,0 +1,135 @@
+:root {
+    --paper: #fcfbf8;
+    --ink: #202624;
+    --secondary: #505e5a;
+    --accent: #12665f;
+    --line: #dce1dc;
+    --surface: #f1f3ef;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --paper: #1c2020;
+        --ink: #f0f3f1;
+        --secondary: #b6bfbd;
+        --accent: #78d6c5;
+        --line: #37403f;
+        --surface: #151919;
+    }
+}
+
+body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 16px/1.5 "Segoe UI", sans-serif;
+}
+
+header, .brand, summary, dl div {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+header {
+    justify-content: space-between;
+    padding: 20px 5%;
+    border-bottom: 1px solid var(--line);
+    color: var(--secondary);
+    font-size: 14px;
+}
+
+.brand {
+    font-size: 21px;
+    font-weight: 600;
+    color: var(--ink);
+}
+
+svg {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2;
+    stroke-linejoin: round;
+}
+
+main {
+    width: min(1080px, 90%);
+    margin: 8vh auto;
+    display: grid;
+    grid-template-columns: 2fr 3fr;
+    gap: 8%;
+}
+
+.status, details[open] summary {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+h1 {
+    margin: 12px 0;
+    font-size: clamp(32px, 4vw, 46px);
+    line-height: 1.15;
+}
+
+p {
+    max-width: 36ch;
+    color: var(--secondary);
+    line-height: 1.7;
+}
+
+details {
+    border-top: 1px solid var(--line);
+}
+
+summary {
+    cursor: pointer;
+    padding: 16px 4px;
+    font-size: 18px;
+    font-weight: 500;
+}
+
+summary:hover, summary:focus-visible {
+    color: var(--accent);
+}
+
+summary::after {
+    content: "+";
+    width: 20px;
+    text-align: center;
+}
+
+details[open] summary::after {
+    content: "−";
+}
+
+code, dd {
+    margin-left: auto;
+    font-size: 14px;
+    color: var(--secondary);
+    font-weight: 400;
+}
+
+dl {
+    background: var(--surface);
+    margin: 0 0 16px;
+    border-radius: 12px;
+    padding: 12px 20px;
+    font: 14px/2 Consolas, monospace;
+}
+
+@media (max-width: 800px) {
+    main {
+        grid-template-columns: 1fr;
+        margin: 32px auto;
+        gap: 16px;
+    }
+
+    header, code, dd {
+        font-size: 12px;
+    }
+
+    summary {
+        font-size: 16px;
+        gap: 6px;
+    }
+}

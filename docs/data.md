@@ -12,8 +12,8 @@ SQLite подходит для локальной демонстрации с р
 | folders | id, user_id, parent_id, name | Один владелец всей ветки, циклы запрещены |
 | notes | id, user_id, folder_id, title, body, search_text, revision, created_at, updated_at, deleted_at, is_favorite, is_pinned | Папка может отсутствовать, номер редакции растёт |
 | tags | id, user_id, name, name_key, color | Имя уникально внутри аккаунта |
-| note_tags | note_id, tag_id | Уникальная пара, владельцы совпадают |
-| note_links | source_id, target_id | Уникальная направленная пара, без ссылки на себя |
+| note_tags | user_id, note_id, tag_id | Уникальная пара, владельцы совпадают |
+| note_links | user_id, source_id, target_id | Уникальная направленная пара, без ссылки на себя |
 | note_versions | id, note_id, revision, title, body, saved_at | Снимок текста и заголовка до замены |
 | attachments | id, note_id, stored_name, media_type, size_bytes | Имя на диске генерируется сервером |
 | telegram_links | user_id, telegram_user_id, code_hash, expires_at | Один аккаунт на одну подтверждённую привязку |
