@@ -38,15 +38,27 @@
 
         <h3>Папки <button class="tool" data-dialog="folder" aria-label="Создать папку">{{ icon('Plus1') }}</button></h3>
         {% for folder in folders %}
-        <a class="nav-row {{ 'active' if folder.id == filters.folder }}" href="/?folder={{ folder.id }}">
-            {{ icon('Folder') }}<span>{{ folder.name }}</span>{{ icon('ChevronRight') }}
-        </a>
+        <div class="organizer" style="--level: {{ [folder.depth, 4]|min }}">
+            <a class="nav-row {{ 'active' if folder.id == filters.folder }}" href="/?folder={{ folder.id }}"
+               data-folder="{{ folder.id }}" title="{{ folder.path }}">
+                {{ icon('Folder') }}<span>{{ folder.name }}</span>
+            </a>
+            <button class="tool manage" aria-label="Изменить папку {{ folder.path }}" data-dialog="edit-folder"
+                    data-id="{{ folder.id }}" data-name="{{ folder.name }}" data-value="{{ folder.parent_id or '' }}">
+                {{ icon('Ellipsis') }}
+            </button>
+        </div>
         {% else %}<div class="hint">Папок пока нет</div>{% endfor %}
         <h3>Теги <button class="tool" data-dialog="tag" aria-label="Создать тег">{{ icon('Plus1') }}</button></h3>
         {% for tag in tags %}
-        <a class="nav-row {{ 'active' if tag.id == filters.tag }}" href="/?tag={{ tag.id }}">
-            <i class="dot {{ loop.cycle('gold','blue','purple','mint') }}"></i><span>{{ tag.name }}</span>
-        </a>
+        {% set color = tag.color or loop.cycle('gold','blue','purple','mint') %}
+        <div class="organizer">
+            <a class="nav-row {{ 'active' if tag.id == filters.tag }}" href="/?tag={{ tag.id }}" title="{{ tag.name }}">
+                <i class="dot {{ color }}"></i><span>{{ tag.name }}</span>
+            </a>
+            <button class="tool manage" aria-label="Изменить тег {{ tag.name }}" data-dialog="edit-tag"
+                    data-id="{{ tag.id }}" data-name="{{ tag.name }}" data-value="{{ color }}">{{ icon('Ellipsis') }}</button>
+        </div>
         {% else %}<div class="hint">Тегов пока нет</div>{% endfor %}
         <div class="utilities">
             <a class="nav-row {{ 'active' if section == 'trash' }}" href="/?section=trash">{{ icon('Trash2') }}Корзина</a>
@@ -67,17 +79,22 @@
     <div class="bar">
         <button class="tool reveal toggle-library" aria-label="Открыть меню">{{ icon('PanelLeft') }}</button>
         <h2>{{ 'Поиск' if filters.q else heading }}</h2>
+        {% if section != 'recent' %}
         <a class="tool" href="{{ url_for('notes.workspace', **dict(filters, order='old' if filters.order=='new' else 'new')) }}"
            title="{{ 'Сначала старые' if filters.order=='new' else 'Сначала новые' }}" aria-label="Изменить порядок">{{ icon('ArrowDownWideNarrow') }}</a>
+        {% endif %}
         <button class="tool" data-dialog="search" aria-label="Поиск и фильтры">{{ icon('ListFilter') }}</button>
         <a href="{{ url_for('notes.workspace', new=1, folder=filters.folder, tag=filters.tag) }}" class="tool compact" aria-label="Создать заметку">{{ icon('Plus1') }}</a>
     </div>
     <div class="entries">
+        {% for message in get_flashed_messages() %}
+        <div role="alert" class="hint">{{ message }}</div>
+        {% endfor %}
         {% if filters.q %}<a class="clear" href="/">«{{ filters.q }}» · Сбросить ×</a>{% endif %}
         {% for day, entries in groups.items() %}
         <h3>{{ day }}</h3>
         {% for item in entries %}
-        <a class="entry {{ 'active' if note and item.id == note.id }}" href="{{ url_for('notes.workspace', note=item.id, **filters) }}">
+        <a data-note="{{ item.id }}" data-revision="{{ item.revision }}" draggable="{{ 'false' if section == 'trash' or editing else 'true' }}" class="entry {{ 'active' if note and item.id == note.id }}" href="{{ url_for('notes.workspace', note=item.id, **filters) }}">
             <div><strong>{{ item.title or 'Без названия' }}</strong><time>{{ item.changed[11:16] }}</time></div>
             <p>{{ item.preview.split('\n')[0].removeprefix('## ') or 'Без текста' }}</p>
         </a>

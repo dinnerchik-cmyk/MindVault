@@ -5,6 +5,7 @@ from flask import Blueprint, abort, g, redirect, render_template, request, url_f
 from auth import login_required
 from database import get_db
 from examples import create_examples
+from organization import COLORS, folder_tree
 
 
 notes = Blueprint("notes", __name__)
@@ -32,7 +33,7 @@ def get_note(note_id):
 
 
 def note_list(section, folder, tag, query, order):
-    sql = """SELECT id, title, substr(body, 1, 150) AS preview, is_favorite,
+    sql = """SELECT id, title, substr(body, 1, 150) AS preview, is_favorite, is_pinned, revision,
                     datetime(updated_at, 'localtime') AS changed
              FROM notes WHERE user_id = ?"""
     params = [g.user["id"]]
@@ -53,21 +54,24 @@ def note_list(section, folder, tag, query, order):
         sql += " AND instr(search_text, ?) > 0"
         params.append(query.casefold())
 
-    if order == "old":
+    if section == "recent":
+        sql += " ORDER BY updated_at DESC, id DESC LIMIT 10"
+    elif order == "old":
         sql += " ORDER BY updated_at, id"
     else:
         sql += " ORDER BY updated_at DESC, id DESC"
-    if section == "recent":
-        sql += " LIMIT 10"
+
     return get_db().execute(sql, params).fetchall()
 
 
-def group_by_day(rows):
+def group_by_day(rows, section):
     groups = {}
     today = date.today()
     for row in rows:
         day = date.fromisoformat(row["changed"][:10])
-        if day == today:
+        if row["is_pinned"] and section not in ("trash", "recent"):
+            label = "Закреплённые"
+        elif day == today:
             label = "Сегодня"
         elif day == today - timedelta(days=1):
             label = "Вчера"
@@ -95,8 +99,8 @@ def related_notes(note_id):
 def workspace():
     db = get_db()
     owner = (g.user["id"],)
-    folders = db.execute("SELECT id, name FROM folders WHERE user_id = ? ORDER BY id", owner).fetchall()
-    tags = db.execute("SELECT id, name FROM tags WHERE user_id = ? ORDER BY id", owner).fetchall()
+    folders = folder_tree(db, g.user["id"])
+    tags = db.execute("SELECT id, name, color FROM tags WHERE user_id = ? ORDER BY id", owner).fetchall()
     counts = db.execute(
         "SELECT count(*) AS total, count(deleted_at) AS removed FROM notes WHERE user_id = ?", owner
     ).fetchone()
@@ -124,6 +128,8 @@ def workspace():
     selected = None if new else request.args.get("note", type=int)
     if selected and not any(row["id"] == selected for row in rows):
         abort(404)
+    if section not in ("trash", "recent"):
+        rows.sort(key=lambda row: row["is_pinned"], reverse=True)
     note = None
     links = []
     labels = []
@@ -147,7 +153,7 @@ def workspace():
             (selected, g.user["id"], selected or 0),
         ).fetchall()
     return render_template(
-        "workspace.html", groups=group_by_day(rows), note=note, links=links,
+        "workspace.html", groups=group_by_day(rows, section), colors=COLORS, note=note, links=links,
         labels=labels, heading=heading, folders=folders, tags=tags, total=total,
         filters=filters, section=section, selected=selected, new=new,
         editing=editing, choices=choices, has_notes=counts["total"] > 0,
@@ -217,10 +223,28 @@ def save():
 def change_note(note_id, action):
     note = get_note(note_id)
     updates = {
+        "pin": "is_pinned = 1 - is_pinned",
         "favorite": "is_favorite = 1 - is_favorite",
         "trash": "deleted_at = CURRENT_TIMESTAMP, revision = revision + 1",
         "restore": "deleted_at = NULL, revision = revision + 1",
     }
+    if action == "move":
+        folder = request.form.get("folder", type=int)
+        revision = request.form.get("revision", type=int)
+        with get_db() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if folder is not None and not db.execute(
+                "SELECT id FROM folders WHERE id = ? AND user_id = ?", (folder, g.user["id"])
+            ).fetchone():
+                abort(404)
+            result = db.execute(
+                """UPDATE notes SET folder_id = ?, revision = revision + 1
+                   WHERE id = ? AND user_id = ? AND revision = ? AND deleted_at IS NULL""",
+                (folder, note_id, g.user["id"], revision),
+            )
+            if not result.rowcount:
+                abort(409)
+        return redirect(url_for("notes.workspace", note=note_id))
     if action not in updates:
         abort(404)
     with get_db() as db:
@@ -242,24 +266,4 @@ def examples():
         existing = db.execute("SELECT id FROM notes WHERE user_id = ?", (g.user["id"],)).fetchone()
         if existing is None:
             create_examples(db, g.user["id"])
-    return redirect(url_for("notes.workspace"))
-
-
-@notes.post("/organize/<kind>")
-@login_required
-def organize(kind):
-    name = request.form.get("name", "").strip()
-    if not 1 <= len(name) <= 48:
-        abort(400)
-    owner = g.user["id"]
-    with get_db() as db:
-        if kind == "folder":
-            db.execute("INSERT INTO folders (user_id, name) VALUES (?, ?)", (owner, name))
-        elif kind == "tag":
-            db.execute(
-                "INSERT INTO tags (user_id, name, name_key) VALUES (?, ?, ?) "
-                "ON CONFLICT(user_id, name_key) DO NOTHING", (owner, name, name.casefold())
-            )
-        else:
-            abort(404)
     return redirect(url_for("notes.workspace"))

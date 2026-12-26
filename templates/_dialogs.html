@@ -7,19 +7,68 @@
             <option value="{{ key }}" {% if section == key %}selected{% endif %}>{{ name }}</option>
             {% endfor %}
         </select>
+        <select name="folder" aria-label="Фильтр по папке">
+            <option value="">Все папки</option>
+            {% for f in folders %}<option value="{{ f.id }}" {% if f.id == filters.folder %}selected{% endif %}>{{ f.path }}</option>{% endfor %}
+        </select>
+        <select name="tag" aria-label="Фильтр по тегу">
+            <option value="">Все теги</option>
+            {% for t in tags %}<option value="{{ t.id }}" {% if t.id == filters.tag %}selected{% endif %}>{{ t.name }}</option>{% endfor %}
+        </select>
         <button class="save">Найти</button>
     </form>
 </dialog>
 {% for kind, title in [('folder','Новая папка'),('tag','Новый тег')] %}
-<dialog id="{{ kind }}" aria-label="{{ title }}">
-    <form method="post" action="/organize/{{ kind }}">
+{% for edit in [false, true] %}
+<dialog id="{{ 'edit-' if edit }}{{ kind }}" aria-label="{{ 'Изменить' if edit else title }}">
+    <form method="post" action="/organize/{{ kind }}" data-route="/organize/{{ kind }}">
         {{ token() }}
-        <h2>{{ title }}</h2>
+        <h2>{{ ('Изменить папку' if kind == 'folder' else 'Изменить тег') if edit else title }}</h2>
         <input name="name" aria-label="Название" maxlength="48" placeholder="Название" required pattern=".*\S.*" autofocus>
-        <button class="save">Создать</button>
+        {% if kind == 'folder' %}
+        <label>Родительская папка
+            <select name="parent">
+                <option value="">Верхний уровень</option>
+                {% for f in folders %}
+                <option value="{{ f.id }}" {% if not edit and filters.folder == f.id %}selected{% endif %}>{{ f.path }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        {% else %}
+        <label>Цвет тега
+            <select name="color">
+                {% for value, label in colors.items() %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+            </select>
+        </label>
+        {% endif %}
+        <button class="save">{{ 'Сохранить' if edit else 'Создать' }}</button>
+        {% if edit %}
+        <details>
+            <summary>Удалить {{ 'папку' if kind == 'folder' else 'тег' }}</summary>
+            <p>{{ 'Заметки останутся без папки. Подпапки перейдут на верхний уровень.' if kind == 'folder' else 'Тег исчезнет со всех заметок. Сами записи сохранятся.' }}</p>
+            <button class="remove" name="action" value="delete" formnovalidate>Подтвердить удаление</button>
+        </details>
+        {% endif %}
     </form>
 </dialog>
 {% endfor %}
+{% endfor %}
+{% if section != 'trash' %}
+<dialog id="move" aria-label="Переместить заметку">
+    <form method="post" action="/notes/{{ note.id if note else 0 }}/move">
+        {{ token() }}
+        <input type="hidden" name="revision" value="{{ note.revision if note else 0 }}">
+        <h2>Переместить заметку</h2>
+        <select name="folder" aria-label="Куда переместить">
+            <option value="">Без папки</option>
+            {% for f in folders %}
+            <option value="{{ f.id }}" {% if note and f.id == note.folder_id %}selected{% endif %}>{{ f.path }}</option>
+            {% endfor %}
+        </select>
+        <button class="save">Переместить</button>
+    </form>
+</dialog>
+{% endif %}
 <dialog id="connections" aria-label="Связи заметки">
     <h2>Связи заметки</h2>
     {% if note and not note.deleted_at %}
@@ -36,6 +85,8 @@
     <h2>Действия</h2>
     {% if not note.deleted_at %}
     <a href="/?note={{ note.id }}&edit=1">Редактировать</a>
+    <button data-dialog="move" class="tool move">{{ icon('Folder') }}Переместить</button>
+    {{ action('pin', 'Открепить' if note.is_pinned else 'Закрепить', 'Plus1') }}
     {{ action('trash','Переместить в корзину','Trash2') }}
     {% else %}<form action="/notes/{{ note.id }}/restore" method="post">{{ token() }}<button>Восстановить</button></form>{% endif %}
 </dialog>

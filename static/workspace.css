@@ -239,3 +239,20 @@ fieldset label { display: inline-flex; gap: 6px; margin: 6px; max-width: 96%; }
 @media (prefers-reduced-motion: reduce) {
     .workspace a, .workspace button { transition: none; }
 }
+
+/* Дерево папок и действия с тегами */
+.organizer {
+    display: flex;
+    align-items: center;
+    padding-left: calc(var(--level, 0) * 12px);
+}
+.organizer .nav-row { flex: 1; min-width: 0; }
+.organizer .manage { opacity: .7; }
+.organizer:hover .manage, .manage:focus-visible { opacity: 1; }
+.drop-target { outline: 2px solid var(--accent); outline-offset: -2px; }
+#more .move::after { content: none; }
+#more .pin::after { color: var(--ink); }
+.workspace .remove, .workspace [role="alert"] { color: var(--error); }
+.workspace dialog details { margin-top: 20px; }
+.workspace dialog select { margin-top: 4px; }
+.workspace dialog summary { font-size: 15px; }

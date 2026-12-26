@@ -13,7 +13,7 @@
             <select name="folder" aria-label="Папка">
                 <option value="">Без папки</option>
                 {% for f in folders %}
-                <option value="{{ f.id }}" {% if f.id == (note.folder_id if note else filters.folder) %}selected{% endif %}>{{ f.name }}</option>
+                <option value="{{ f.id }}" {% if f.id == (note.folder_id if note else filters.folder) %}selected{% endif %}>{{ f.path }}</option>
                 {% endfor %}
             </select>
             {% if tags %}

@@ -7,6 +7,7 @@ from flask_wtf.csrf import CSRFError, CSRFProtect
 from auth import auth, login_required
 from database import close_db, get_db, init_db
 from notes import notes
+from organization import organization
 
 
 # Короткие подписи для учебной страницы. Данные пользователей на неё не выводим.
@@ -65,6 +66,7 @@ def create_app(database_path=None):
     CSRFProtect(app)
     app.register_blueprint(auth)
     app.register_blueprint(notes)
+    app.register_blueprint(organization)
     app.add_url_rule("/schema", view_func=schema)
 
     @app.errorhandler(CSRFError)

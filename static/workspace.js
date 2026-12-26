@@ -22,7 +22,21 @@ if (focusButton) {
 }
 
 for (const button of document.querySelectorAll("[data-dialog]")) {
-    button.onclick = () => document.getElementById(button.dataset.dialog).showModal();
+    button.onclick = function () {
+        const dialog = document.getElementById(button.dataset.dialog);
+        // Для каждой папки используем одно и то же окно редактирования.
+        if (button.classList.contains("manage")) {
+            const form = dialog.querySelector("form");
+            form.action = form.dataset.route + "/" + button.dataset.id;
+            form.elements.namedItem("name").value = button.dataset.name;
+            form.querySelector("select").value = button.dataset.value;
+            dialog.querySelector("details").open = false;
+        }
+        if (button.dataset.dialog === "move") {
+            document.querySelector("#more").close();
+        }
+        dialog.showModal();
+    };
 }
 
 for (const dialog of document.querySelectorAll("dialog")) {
@@ -95,4 +109,33 @@ if (editor) {
             event.returnValue = true;
         }
     });
+}
+
+// Переносим только строки списка из этой вкладки, без внешнего HTML.
+let draggedNote = null;
+for (const entry of document.querySelectorAll('.entry[draggable="true"]')) {
+    entry.ondragstart = function (event) {
+        draggedNote = entry.dataset;
+        event.dataTransfer.effectAllowed = "move";
+    };
+    entry.ondragend = () => { draggedNote = null; };
+}
+
+for (const folder of document.querySelectorAll("[data-folder]")) {
+    folder.ondragover = function (event) {
+        if (!draggedNote) return;
+        event.preventDefault();
+        folder.classList.add("drop-target");
+    };
+    folder.ondragleave = () => folder.classList.remove("drop-target");
+    folder.ondrop = function (event) {
+        event.preventDefault();
+        folder.classList.remove("drop-target");
+        if (!draggedNote) return;
+        const form = document.querySelector("#move form");
+        form.action = "/notes/" + draggedNote.note + "/move";
+        form.elements.revision.value = draggedNote.revision;
+        form.elements.folder.value = folder.dataset.folder;
+        form.requestSubmit();
+    };
 }

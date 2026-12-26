@@ -102,6 +102,16 @@ class WorkspaceTests(unittest.TestCase):
         stale = self.post("/notes/save", note_id=1, revision=1, title="Старая вкладка")
         self.assertEqual(stale.status_code, 409)
 
+    def test_examples_reuse_existing_names(self):
+        self.post("/organize/folder", name="учёба")
+        self.post("/organize/tag", name="Идеи")
+        self.post("/examples")
+        with self.app.app_context():
+            db = get_db()
+            self.assertEqual(db.execute("SELECT count(*) FROM folders").fetchone()[0], 5)
+            self.assertEqual(db.execute("SELECT count(*) FROM tags").fetchone()[0], 4)
+            self.assertEqual(db.execute("SELECT count(*) FROM notes").fetchone()[0], 9)
+
     def test_examples_are_optional(self):
         self.post("/examples")
         self.post("/examples")
@@ -114,3 +124,70 @@ class WorkspaceTests(unittest.TestCase):
     def test_forms_require_csrf(self):
         for url in ["/notes/save", "/notes/1/trash", "/examples", "/organize/tag"]:
             self.assertEqual(self.client.post(url).status_code, 400)
+
+    def test_move_tree_and_reject_cycles(self):
+        self.post("/organize/folder", name="Учёба")
+        self.post("/organize/folder", name="Физика", parent=1)
+        self.post("/organize/folder", name="Оптика", parent=2)
+        self.post("/organize/folder/1", name="Учёба", parent=3)
+        html = self.page("/")
+        self.assertIn("Папку нельзя", html)
+        self.assertIn("Учёба / Физика / Оптика", html)
+        self.post("/organize/folder/3", name="Свет", parent=1)
+        self.assertIn("Учёба / Свет", self.page("/"))
+
+    def test_folder_removal_keeps_documents(self):
+        self.post("/organize/folder", name="Учёба")
+        self.post("/organize/folder", name="Физика", parent=1)
+        self.post("/notes/save", title="Свет", folder=1)
+        self.post("/notes/save", title="Цвет", folder=2)
+        self.post("/organize/folder/1", action="delete")
+        with self.app.app_context():
+            db = get_db()
+            self.assertIsNone(db.execute("SELECT parent_id FROM folders WHERE id=2").fetchone()[0])
+            self.assertIsNone(db.execute("SELECT folder_id FROM notes WHERE id=1").fetchone()[0])
+            self.assertEqual(db.execute("SELECT folder_id FROM notes WHERE id=2").fetchone()[0], 2)
+            self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])
+
+    def test_tag_edit_and_combined_filters(self):
+        self.post("/organize/tag", name="Книги", color="blue")
+        self.post("/organize/folder", name="Школа")
+        self.post("/notes/save", title="Алгебра", body="Сумма", folder=1, tag=1)
+        self.post("/notes/save", title="Физика", body="Сумма", tag=1)
+        self.post("/organize/tag/1", name="Читать", color="purple")
+        html = self.page("/?tag=1&folder=1&q=сумма")
+        self.assertIn("Алгебра", html)
+        self.assertIn("dot purple", html)
+        self.assertNotIn("Физика", html)
+        self.post("/organize/tag", name="ЧИТАТЬ")
+        self.assertIn("уже есть", self.page("/"))
+        self.post("/organize/tag/1", action="delete")
+        with self.app.app_context():
+            self.assertEqual(get_db().execute("SELECT count(*) FROM notes").fetchone()[0], 2)
+            self.assertIsNone(get_db().execute("SELECT 1 FROM note_tags").fetchone())
+
+    def test_move_and_pin(self):
+        self.post("/organize/folder", name="Работа")
+        self.post("/notes/save", title="Старшая")
+        self.post("/notes/save", title="Младшая")
+        self.post("/notes/1/move", folder=1, revision=1)
+        self.assertIn("Старшая", self.page("/?folder=1"))
+        self.assertEqual(self.post("/notes/1/move", revision=1).status_code, 409)
+        self.post("/notes/1/pin")
+        page = self.page("/")
+        self.assertLess(page.index("Закреплённые"), page.index("Сегодня"))
+        self.post("/notes/1/pin")
+        self.assertNotIn("Закреплённые", self.page("/"))
+
+    def test_organize_enforces_owner(self):
+        self.post("/organize/folder", name="Папка")
+        self.post("/organize/tag", name="Тег")
+        self.as_user(2)
+        for kind in ["folder", "tag"]:
+            url = "/organize/" + kind + "/1"
+            self.assertEqual(self.post(url, name="Другое").status_code, 404)
+            self.assertEqual(self.post(url, action="delete").status_code, 404)
+            self.assertEqual(self.client.post(url).status_code, 400)
+        self.assertEqual(self.post("/organize/folder", name="Новая", parent=1).status_code, 404)
+        self.post("/notes/save", title="Запись")
+        self.assertEqual(self.post("/notes/1/move", folder=1, revision=1).status_code, 404)

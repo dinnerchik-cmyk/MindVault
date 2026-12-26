@@ -28,14 +28,25 @@ EXAMPLES = [
 
 
 def create_examples(db, owner):
+    # Пользователь мог создать папки и теги ещё до первой заметки.
+    roots = db.execute(
+        "SELECT id, name FROM folders WHERE user_id = ? AND parent_id IS NULL", (owner,)
+    )
+    existing = {row["name"].casefold(): row["id"] for row in roots}
     folders = {}
     for name in ["Личное", "Учёба", "Разработка", "LegendBot", "Книги"]:
+        if name.casefold() in existing:
+            folders[name] = existing[name.casefold()]
+            continue
         folders[name] = db.execute(
             "INSERT INTO folders (user_id, name) VALUES (?, ?)", (owner, name)
         ).lastrowid
 
-    tags = {}
+    rows = db.execute("SELECT id, name_key FROM tags WHERE user_id = ?", (owner,))
+    tags = {row["name_key"]: row["id"] for row in rows}
     for name in ["идеи", "python", "чтение", "знания"]:
+        if name in tags:
+            continue
         tags[name] = db.execute(
             "INSERT INTO tags (user_id, name, name_key) VALUES (?, ?, ?)", (owner, name, name)
         ).lastrowid
