@@ -88,6 +88,31 @@
     <button data-dialog="move" class="tool move">{{ icon('Folder') }}Переместить</button>
     {{ action('pin', 'Открепить' if note.is_pinned else 'Закрепить', 'Plus1') }}
     {{ action('trash','Переместить в корзину','Trash2') }}
-    {% else %}<form action="/notes/{{ note.id }}/restore" method="post">{{ token() }}<button>Восстановить</button></form>{% endif %}
+    {% else %}<form action="/notes/{{ note.id }}/restore" method="post">{{ token() }}<button>Восстановить</button></form>
+    <button class="remove" data-dialog="delete">Удалить навсегда</button>{% endif %}
+</dialog>
+{% endif %}
+{% if note and note.deleted_at %}
+<dialog id="delete" aria-labelledby="delete-title">
+    <h2 id="delete-title">Удалить навсегда?</h2>
+    <p>Заметку «{{ note.title or 'Без названия' }}» и её связи нельзя будет восстановить.</p>
+    <form method="post" action="/trash/delete">{{ token() }}
+        <input type="hidden" name="note_id" value="{{ note.id }}">
+        <input type="hidden" name="revision" value="{{ note.revision }}">
+        <input type="hidden" name="deleted_at" value="{{ note.deleted_at }}">
+        <button class="remove" name="confirm" value="yes">Удалить навсегда</button>
+    </form>
+    <form method="dialog"><button autofocus>Отмена</button></form>
+</dialog>
+{% endif %}
+{% if snapshot and removed %}
+<dialog id="empty" aria-labelledby="empty-title">
+    <h2 id="empty-title">Очистить корзину?</h2>
+    <p>Заметок в корзине — {{ removed }}. Все они будут удалены без возможности восстановления.</p>
+    <form method="post" action="/trash/empty">{{ token() }}
+        <input type="hidden" name="snapshot" value="{{ snapshot }}">
+        <button class="remove" name="confirm" value="yes">Удалить всё навсегда</button>
+    </form>
+    <form method="dialog"><button autofocus>Отмена</button></form>
 </dialog>
 {% endif %}

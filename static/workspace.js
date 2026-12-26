@@ -32,7 +32,7 @@ for (const button of document.querySelectorAll("[data-dialog]")) {
             form.querySelector("select").value = button.dataset.value;
             dialog.querySelector("details").open = false;
         }
-        if (button.dataset.dialog === "move") {
+        if (["move", "delete"].includes(button.dataset.dialog)) {
             document.querySelector("#more").close();
         }
         dialog.showModal();

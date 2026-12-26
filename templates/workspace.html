@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% block title %}{{ note.title if note and note.title else 'Заметки' }} · MindVault{% endblock %}
+{% block title %}{{ 'Обзор' if stats else note.title if note and note.title else 'Заметки' }} · MindVault{% endblock %}
 {% block extra_head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='workspace.css') }}">
 <script defer src="{{ url_for('static', filename='workspace.js') }}"></script>
 {% endblock %}
 {% block top %}{% endblock %}
-{% block layout %}workspace {% if selected or new %}document-open{% endif %}{% endblock %}
+{% block layout %}workspace {% if stats %}overview-mode{% endif %}{% if selected or new %}document-open{% endif %}{% endblock %}
 
 {% macro icon(name) %}
     <img class="light-icon" src="/static/icons/light/{{ name }}.svg" alt="">
@@ -34,6 +34,7 @@
            {% if key == 'all' %}<small>{{ total }}</small>{% endif %}
         </a>
         {% endfor %}
+        <a class="nav-row {{ 'active' if stats }}" href="/?section=overview">{{ icon('CalendarDays') }}Обзор хранилища</a>
         <button class="nav-row" data-dialog="connections">{{ icon('Workflow') }}Граф знаний</button>
 
         <h3>Папки <button class="tool" data-dialog="folder" aria-label="Создать папку">{{ icon('Plus1') }}</button></h3>
@@ -61,7 +62,7 @@
         </div>
         {% else %}<div class="hint">Тегов пока нет</div>{% endfor %}
         <div class="utilities">
-            <a class="nav-row {{ 'active' if section == 'trash' }}" href="/?section=trash">{{ icon('Trash2') }}Корзина</a>
+            <a class="nav-row {{ 'active' if section == 'trash' }}" href="/?section=trash">{{ icon('Trash2') }}Корзина<small>{{ removed }}</small></a>
             <a class="nav-row" href="/account">{{ icon('Settings') }}Аккаунт</a>
         </div>
     </div>
@@ -75,6 +76,9 @@
 </nav>
 <button class="veil toggle-library" aria-label="Закрыть меню"></button>
 
+{% if stats %}
+    {% include '_overview.html' %}
+{% else %}
 <section class="collection" aria-label="Список заметок">
     <div class="bar">
         <button class="tool reveal toggle-library" aria-label="Открыть меню">{{ icon('PanelLeft') }}</button>
@@ -86,6 +90,15 @@
         <button class="tool" data-dialog="search" aria-label="Поиск и фильтры">{{ icon('ListFilter') }}</button>
         <a href="{{ url_for('notes.workspace', new=1, folder=filters.folder, tag=filters.tag) }}" class="tool compact" aria-label="Создать заметку">{{ icon('Plus1') }}</a>
     </div>
+    {% if snapshot and removed %}
+    <div class="trash-tools">
+        <form method="post" action="/trash/restore">{{ token() }}
+            <input type="hidden" name="snapshot" value="{{ snapshot }}">
+            <button>Восстановить все</button>
+        </form>
+        <button class="remove" data-dialog="empty">Очистить</button>
+    </div>
+    {% endif %}
     <div class="entries">
         {% for message in get_flashed_messages() %}
         <div role="alert" class="hint">{{ message }}</div>
@@ -100,7 +113,9 @@
         </a>
         {% endfor %}
         {% else %}
-            {% if not has_notes and section=='all' and not filters.q %}
+            {% if section == 'trash' and not removed %}
+                <div class="hint">Корзина пуста</div>
+            {% elif not has_notes and section=='all' and not filters.q %}
                 <div class="hint">Здесь появятся ваши заметки</div>
                 <div class="mobile-start">{% include '_start.html' %}</div>
             {% else %}
@@ -132,5 +147,6 @@
     </div>
     {% include '_document.html' %}
 </article>
+{% endif %}
 {% include '_dialogs.html' %}
 {% endblock %}

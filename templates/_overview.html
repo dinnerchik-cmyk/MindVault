@@ -1,0 +1,52 @@
+<section class="overview">
+    <div class="bar">
+        <button class="tool reveal toggle-library" aria-label="Открыть меню">{{ icon('PanelLeft') }}</button>
+        <h2>Обзор хранилища</h2>
+    </div>
+    <div class="report">
+        <dl>
+            {% for label, value in [('Заметок',total),('Слов',stats.words),('Папок',folders|length),('Тегов',tags|length),('Связей',stats.links)] %}
+            <div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>
+            {% endfor %}
+        </dl>
+        <nav class="period" aria-label="Период">
+            <h2>{{ stats.title }}</h2>
+            {% if stats.older %}<a href="/?section=overview&offset={{ stats.offset + 1 }}" aria-label="Предыдущий месяц">‹</a>{% endif %}
+            {% if stats.offset %}
+            <a href="/?section=overview&offset={{ stats.offset - 1 }}" aria-label="Следующий месяц">›</a>
+            <a href="/?section=overview">Сегодня</a>
+            {% endif %}
+        </nav>
+        <div class="plots">
+            <section>
+                <h2>Календарь активности</h2>
+                <p>Создано за месяц · {{ stats.count }}</p>
+                <div class="days">
+                    {% for name in ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'] %}<small>{{ name }}</small>{% endfor %}
+                    {% for week in stats.weeks %}
+                        {% for day in week %}
+                            {% if day.month == stats.month.month %}
+                            {% set n = stats.days[day] %}
+                            <span class="level-{{ [3,n]|min }} {{ 'today' if day == stats.today }}"
+                                  title="{{ day.strftime('%d.%m.%Y') }} · Заметок создано — {{ n }}">
+                                {{ day.day }}<small class="sr-count"> · Создано {{ n }}</small>
+                            </span>
+                            {% else %}<span></span>{% endif %}
+                        {% endfor %}
+                    {% endfor %}
+                </div>
+                <div class="legend"><i class="level-1"></i>1<i class="level-2"></i>2<i class="level-3"></i>3+</div>
+            </section>
+            <section>
+                <h2>Новые заметки</h2>
+                <p>Динамика за 6 месяцев</p>
+                <div class="bars">
+                    {% for label, value in stats.bars %}
+                    <div><b>{{ value }}</b><i style="height: {{ 80 * value / stats.peak }}%"></i><small>{{ label }}</small></div>
+                    {% endfor %}
+                </div>
+            </section>
+        </div>
+        <p>Слова считаются в тексте без заголовков. Заметки в корзине и их связи исключены. <a href="/?section=trash">В корзине · {{ removed }}</a></p>
+    </div>
+</section>

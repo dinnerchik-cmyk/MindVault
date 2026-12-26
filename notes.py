@@ -1,10 +1,12 @@
 from datetime import date, timedelta
+from hashlib import sha256
 
-from flask import Blueprint, abort, g, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 
 from auth import login_required
 from database import get_db
 from examples import create_examples
+from overview import overview
 from organization import COLORS, folder_tree
 
 
@@ -34,7 +36,7 @@ def get_note(note_id):
 
 def note_list(section, folder, tag, query, order):
     sql = """SELECT id, title, substr(body, 1, 150) AS preview, is_favorite, is_pinned, revision,
-                    datetime(updated_at, 'localtime') AS changed
+                    datetime(coalesce(deleted_at, updated_at), 'localtime') AS changed
              FROM notes WHERE user_id = ?"""
     params = [g.user["id"]]
     if section == "trash":
@@ -57,9 +59,9 @@ def note_list(section, folder, tag, query, order):
     if section == "recent":
         sql += " ORDER BY updated_at DESC, id DESC LIMIT 10"
     elif order == "old":
-        sql += " ORDER BY updated_at, id"
+        sql += " ORDER BY coalesce(deleted_at, updated_at), id"
     else:
-        sql += " ORDER BY updated_at DESC, id DESC"
+        sql += " ORDER BY coalesce(deleted_at, updated_at) DESC, id DESC"
 
     return get_db().execute(sql, params).fetchall()
 
@@ -107,6 +109,15 @@ def workspace():
     total = counts["total"] - counts["removed"]
 
     section = request.args.get("section", "all")
+    if section == "overview":
+        offset = request.args.get("offset", 0, type=int)
+        if not 0 <= offset <= 1200:
+            abort(404)
+        return render_template(
+            "workspace.html", stats=overview(db, g.user["id"], offset),
+            section=section, folders=folders, tags=tags, colors=COLORS,
+            total=total, removed=counts["removed"], filters={}, note=None,
+        )
     if section not in SECTIONS:
         abort(404)
     folder = request.args.get("folder", type=int)
@@ -152,8 +163,12 @@ def workspace():
                ORDER BY title""",
             (selected, g.user["id"], selected or 0),
         ).fetchall()
+    snapshot = None
+    if section == "trash" and not (query or folder or tag):
+        snapshot = trash_snapshot(db)
     return render_template(
-        "workspace.html", groups=group_by_day(rows, section), colors=COLORS, note=note, links=links,
+        "workspace.html", removed=counts["removed"], snapshot=snapshot,
+        groups=group_by_day(rows, section), colors=COLORS, note=note, links=links,
         labels=labels, heading=heading, folders=folders, tags=tags, total=total,
         filters=filters, section=section, selected=selected, new=new,
         editing=editing, choices=choices, has_notes=counts["total"] > 0,
@@ -247,12 +262,16 @@ def change_note(note_id, action):
         return redirect(url_for("notes.workspace", note=note_id))
     if action not in updates:
         abort(404)
+    if bool(note["deleted_at"]) != (action == "restore"):
+        abort(409)
     with get_db() as db:
         # В запрос подставляется только готовое выражение из словаря выше.
-        db.execute(
-            "UPDATE notes SET " + updates[action] + " WHERE id = ? AND user_id = ?",
-            (note["id"], g.user["id"]),
+        result = db.execute(
+            "UPDATE notes SET " + updates[action] + " WHERE id = ? AND user_id = ? AND revision = ?",
+            (note["id"], g.user["id"], note["revision"]),
         )
+        if not result.rowcount:
+            abort(409)
     if action == "trash":
         return redirect(url_for("notes.workspace"))
     return redirect(url_for("notes.workspace", note=note_id))
@@ -267,3 +286,46 @@ def examples():
         if existing is None:
             create_examples(db, g.user["id"])
     return redirect(url_for("notes.workspace"))
+
+
+def trash_snapshot(db):
+    # Короткая метка состава корзины для проверки открытой ранее формы.
+    rows = db.execute(
+        """SELECT id, revision, deleted_at FROM notes
+           WHERE user_id = ? AND deleted_at IS NOT NULL ORDER BY id""", (g.user["id"],)
+    )
+    state = [(row["id"], row["revision"], row["deleted_at"]) for row in rows]
+    return sha256(str(state).encode()).hexdigest()
+
+
+@notes.post("/trash/<action>")
+@login_required
+def manage_trash(action):
+    owner = (g.user["id"],)
+    if action not in ("delete", "empty", "restore"):
+        abort(404)
+    if action != "restore" and request.form.get("confirm") != "yes":
+        abort(400)
+
+    with get_db() as db:
+        db.execute("BEGIN IMMEDIATE")
+        if action == "delete":
+            result = db.execute(
+                """DELETE FROM notes WHERE user_id = ? AND deleted_at IS NOT NULL
+                   AND id = ? AND revision = ? AND deleted_at = ?""",
+                (g.user["id"], request.form.get("note_id"), request.form.get("revision"),
+                 request.form.get("deleted_at")),
+            )
+            if not result.rowcount:
+                abort(409)
+        elif request.form.get("snapshot") != trash_snapshot(db):
+            flash("Состав корзины изменился. Проверьте список и повторите действие.")
+        elif action == "restore":
+            db.execute(
+                """UPDATE notes SET deleted_at = NULL, revision = revision + 1
+                   WHERE user_id = ? AND deleted_at IS NOT NULL""", owner
+            )
+            return redirect(url_for("notes.workspace"))
+        else:
+            db.execute("DELETE FROM notes WHERE user_id = ? AND deleted_at IS NOT NULL", owner)
+    return redirect(url_for("notes.workspace", section="trash"))
